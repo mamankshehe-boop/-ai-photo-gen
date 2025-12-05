@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, InsertImage, images } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,29 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+export async function createImage(image: InsertImage) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(images).values(image);
+  return result;
+}
+
+export async function getImagesByUserId(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.select().from(images).where(eq(images.userId, userId)).orderBy(desc(images.createdAt));
+}
+
+export async function updateImageStatus(imageId: number, status: string, errorMessage?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const updateData: Record<string, unknown> = { status };
+  if (errorMessage) updateData.errorMessage = errorMessage;
+  return db.update(images).set(updateData).where(eq(images.id, imageId));
+}
+
+export async function deleteImage(imageId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.delete(images).where(eq(images.id, imageId));
+}
