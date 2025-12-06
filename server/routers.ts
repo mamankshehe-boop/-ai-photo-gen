@@ -21,12 +21,14 @@ export const appRouter = router({
   }),
 
   image: router({
-    generate: protectedProcedure
+    generate: publicProcedure
       .input(z.object({ prompt: z.string().min(1).max(500) }))
       .mutation(async ({ input, ctx }) => {
         try {
+          const userId = ctx.user?.id || 0;
+
           const imageRecord = await createImage({
-            userId: ctx.user.id,
+            userId: userId,
             prompt: input.prompt,
             imageUrl: "",
             imageKey: "",
@@ -43,11 +45,11 @@ export const appRouter = router({
             if (!imageUrl) throw new Error("Failed to generate image URL");
 
             const imageBuffer = await fetch(imageUrl).then((res) => res.arrayBuffer());
-            const fileKey = `images/${ctx.user.id}/${imageId}-${Date.now()}.png`;
+            const fileKey = `images/${userId}/${imageId}-${Date.now()}.png`;
             const { url } = await storagePut(fileKey, Buffer.from(imageBuffer), "image/png");
 
             await createImage({
-              userId: ctx.user.id,
+              userId: userId,
               prompt: input.prompt,
               imageUrl: url,
               imageKey: fileKey,
@@ -58,7 +60,7 @@ export const appRouter = router({
           } catch (error) {
             const errorMsg = error instanceof Error ? error.message : "Unknown error";
             await createImage({
-              userId: ctx.user.id,
+              userId: userId,
               prompt: input.prompt,
               imageUrl: "",
               imageKey: "",
@@ -73,11 +75,12 @@ export const appRouter = router({
         }
       }),
 
-    list: protectedProcedure.query(async ({ ctx }) => {
-      return getImagesByUserId(ctx.user.id);
+    list: publicProcedure.query(async ({ ctx }) => {
+      const userId = ctx.user?.id || 0;
+      return getImagesByUserId(userId);
     }),
 
-    delete: protectedProcedure
+    delete: publicProcedure
       .input(z.object({ imageId: z.number() }))
       .mutation(async ({ input }) => {
         await deleteImage(input.imageId);
